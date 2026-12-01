@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import oid4vcService, {
   DEFAULT_CREDENTIAL_CONFIGURATION_ID,
+  IS_DYOU_ISSUANCE_UI,
   type IssuedCredentialLimit,
 } from '../services/oid4vc.service';
 import type { UserProfile } from '../types';
@@ -15,6 +16,7 @@ import {
   getCredentialLimitWarning,
   purgeLegacyCredentialViewState,
 } from './dashboard/credentialViewState';
+import { DyouIssuanceTouchpoint } from './dashboard/dyou/DyouIssuanceTouchpoint';
 import { isRevocable, type DashboardTab, type DisplayIssuedCredential } from './dashboard/types';
 
 // Dropdown labels read "First Last (username)"; users without a stored name fall
@@ -35,7 +37,8 @@ const Dashboard = () => {
   const [activeTab, setActiveTab] = useState<DashboardTab>('offer');
   const [offerDeeplink, setOfferDeeplink] = useState<string | null>(null);
   const [offerDeeplinkVal, setOfferDeeplinkVal] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Default UI prepares an offer on load (loading starts true). d-you UI waits for user action.
+  const [isLoading, setIsLoading] = useState(!IS_DYOU_ISSUANCE_UI);
   const [error, setError] = useState<string | null>(null);
   const [credentials, setCredentials] = useState<DisplayIssuedCredential[]>([]);
   const [credentialsLoading, setCredentialsLoading] = useState(false);
@@ -137,6 +140,14 @@ const Dashboard = () => {
     }
   }, [getActiveTargetUser, loadCredentialLimits]);
 
+  // d-you UI creates/refreshes the offer only when the user starts issuance.
+  // Default UI keeps preparing the offer when the dashboard (or admin target) loads.
+  const startDyouIssuance = useCallback(() => {
+    setOfferDeeplink(null);
+    setOfferDeeplinkVal(null);
+    void prepareQr();
+  }, [prepareQr]);
+
   // Cancels any credential load that is still running, then hands out the number and
   // cancellation signal the next load will use.
   const beginCredentialsLoad = useCallback((): { requestId: number; signal: AbortSignal } => {
@@ -175,8 +186,13 @@ const Dashboard = () => {
   }, [beginCredentialsLoad, getActiveTargetUser]);
 
   useEffect(() => {
+    if (IS_DYOU_ISSUANCE_UI) {
+      // Still load quota warnings for the entry screen; do not create an offer yet.
+      void loadCredentialLimits();
+      return;
+    }
     prepareQr();
-  }, [prepareQr]);
+  }, [prepareQr, loadCredentialLimits]);
 
   useEffect(() => {
     if (activeTab === 'credentials') {
@@ -348,17 +364,32 @@ const Dashboard = () => {
           <DashboardTabs activeTab={activeTab} onTabChange={setActiveTab} />
 
           {activeTab === 'offer' ? (
-            <CredentialOfferView
-              isLoading={isLoading}
-              error={error}
-              offerDeeplink={offerDeeplink}
-              offerDeeplinkVal={offerDeeplinkVal}
-              limitWarning={getCredentialLimitWarning(
-                credentialLimits,
-                DEFAULT_CREDENTIAL_CONFIGURATION_ID
-              )}
-              onRetry={prepareQr}
-            />
+            IS_DYOU_ISSUANCE_UI ? (
+              <DyouIssuanceTouchpoint
+                isLoading={isLoading}
+                error={error}
+                offerDeeplink={offerDeeplink}
+                offerDeeplinkVal={offerDeeplinkVal}
+                limitWarning={getCredentialLimitWarning(
+                  credentialLimits,
+                  DEFAULT_CREDENTIAL_CONFIGURATION_ID
+                )}
+                onStartIssuance={startDyouIssuance}
+                onRenewOffer={prepareQr}
+              />
+            ) : (
+              <CredentialOfferView
+                isLoading={isLoading}
+                error={error}
+                offerDeeplink={offerDeeplink}
+                offerDeeplinkVal={offerDeeplinkVal}
+                limitWarning={getCredentialLimitWarning(
+                  credentialLimits,
+                  DEFAULT_CREDENTIAL_CONFIGURATION_ID
+                )}
+                onRetry={prepareQr}
+              />
+            )
           ) : (
             <CredentialsView
               credentials={credentials}

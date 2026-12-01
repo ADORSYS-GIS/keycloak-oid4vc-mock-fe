@@ -88,6 +88,7 @@ The configuration variables are:
 | `VITE_KEYCLOAK_CLIENT_ID`                         | Keycloak public client ID.                                                                                                                                         | -       |
 | `VITE_OID4VC_DEFAULT_CREDENTIAL_CONFIGURATION_ID` | Default credential configuration ID for the OID4VC issuance flow.                                                                                                  | -       |
 | `VITE_OID4VC_PRE_AUTHORIZED`                      | Whether to use pre-authorized credential offers.                                                                                                                   | -       |
+| `VITE_DYOU_ISSUANCE_UI`                           | Enable the official d-you issuance button + modal. When `false`/unset, the default credential-offer QR UI is used.                                                 | `false` |
 | `VITE_BASE_PATH`                                  | Base path under which the app is served, e.g. `/mock-fe/` when the app runs behind a reverse proxy at `https://example.com/mock-fe/`. Must start and end with `/`. | `/`     |
 
 ### Running the Application
@@ -121,6 +122,7 @@ Use the `-e` flag only for environment variables you want to override. If you om
 - **Keycloak client ID:** `oid4vc-demo-public`
 - **Credential configuration ID:** `DatevCompanyCredential`
 - **Pre-authorized offers:** enabled
+- **d-you issuance UI:** disabled (default QR UI)
 
 For example:
 
@@ -131,6 +133,7 @@ docker run --rm -p 8080:8080 \
   -e VITE_KEYCLOAK_CLIENT_ID=your-client-id \
   -e VITE_OID4VC_DEFAULT_CREDENTIAL_CONFIGURATION_ID=your-credential-config-id \
   -e VITE_OID4VC_PRE_AUTHORIZED=true \
+  -e VITE_DYOU_ISSUANCE_UI=true \
   ghcr.io/adorsys-gis/keycloak-oid4vc-mock-fe:latest
 ```
 
