@@ -23,4 +23,4 @@ config_file=/usr/share/nginx/html/config.js
   echo '};'
 } > "$config_file"
 
-exec /docker-entrypoint.sh "$@"
+exec "$@"
