@@ -8,12 +8,24 @@ app-template:
       type: deployment
       strategy: RollingUpdate
       replicas: 1
+      pod:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 101
+          runAsGroup: 101
+          seccompProfile:
+            type: RuntimeDefault
       containers:
         main:
           image:
             repository: ghcr.io/adorsys-gis/keycloak-oid4vc-mock-fe
-            tag: '0.1.0'
+            tag: '0.1.2'
             pullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           env:
             VITE_KEYCLOAK_URL: 'https://keycloak.eudi-adorsys.com'
             VITE_KEYCLOAK_REALM: 'oid4vci-demo-env'
