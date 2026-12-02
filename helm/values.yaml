@@ -11,14 +11,14 @@ app-template:
         main:
           image:
             repository: ghcr.io/adorsys-gis/keycloak-oid4vc-mock-fe
-            tag: "0.1.0"
+            tag: '0.1.0'
             pullPolicy: IfNotPresent
           env:
-            VITE_KEYCLOAK_URL: "https://keycloak.eudi-adorsys.com"
-            VITE_KEYCLOAK_REALM: "oid4vci-demo-env"
-            VITE_KEYCLOAK_CLIENT_ID: "oid4vc-demo-public"
-            VITE_OID4VC_DEFAULT_CREDENTIAL_CONFIGURATION_ID: "IdentityCredential"
-            VITE_OID4VC_PRE_AUTHORIZED: "false"
+            VITE_KEYCLOAK_URL: 'https://keycloak.eudi-adorsys.com'
+            VITE_KEYCLOAK_REALM: 'oid4vci-demo-env'
+            VITE_KEYCLOAK_CLIENT_ID: 'oid4vc-demo-public'
+            VITE_OID4VC_DEFAULT_CREDENTIAL_CONFIGURATION_ID: 'IdentityCredential'
+            VITE_OID4VC_PRE_AUTHORIZED: 'false'
           ports:
             - name: http
               containerPort: 8080
