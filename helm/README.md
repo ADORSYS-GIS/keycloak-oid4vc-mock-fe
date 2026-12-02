@@ -39,7 +39,8 @@ helm upgrade --install oid4vci-mock-fe ./helm \
   --namespace datev-wallet --wait
 ```
 
-Review `values.yaml` before deploying. The image accepts the `VITE_*` settings
+Review `values.yaml` before deploying. Update the image tag there when adopting
+a new frontend release. The image accepts the `VITE_*` settings
 at container startup, so the realm, credential configuration ID and issuance
 flow can be changed without rebuilding it. The image is served from `/`; a
 sub-path would require an image built with a matching `VITE_BASE_PATH`.
