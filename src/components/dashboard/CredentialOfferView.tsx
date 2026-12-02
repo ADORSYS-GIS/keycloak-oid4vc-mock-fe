@@ -2,7 +2,15 @@ import { useEffect, useState } from 'react';
 import QRCode from 'react-qr-code';
 import { Check, Copy, ExternalLink, KeyRound, RefreshCw, Zap } from 'lucide-react';
 import { ErrorState, LoadingState, PrimaryButton, WarningState } from './States';
-import { IS_PRE_AUTHORIZED_FLOW, type IssuedCredentialLimit } from '../../services/oid4vc.service';
+import {
+  DEFAULT_CREDENTIAL_CONFIGURATION_ID,
+  IS_PRE_AUTHORIZED_FLOW,
+  type IssuedCredentialLimit,
+} from '../../services/oid4vc.service';
+import {
+  DEFAULT_ISSUANCE_SUCCESS_WATCH_MS,
+  useIssuanceSuccessPoll,
+} from '../../hooks/useIssuanceSuccessPoll';
 import { formatIssuanceLimitWarning } from './credentialViewState';
 
 type OfferMode = 'value' | 'reference';
@@ -13,16 +21,34 @@ export function CredentialOfferView({
   offerDeeplink,
   offerDeeplinkVal,
   limitWarning,
+  targetUser,
   onRetry,
+  onIssuanceSuccess,
 }: {
   isLoading: boolean;
   error: string | null;
   offerDeeplink: string | null;
   offerDeeplinkVal: string | null;
   limitWarning: IssuedCredentialLimit | null;
+  targetUser?: string;
   onRetry: () => void;
+  onIssuanceSuccess?: () => void;
 }) {
   const [offerMode, setOfferMode] = useState<OfferMode>('reference');
+  const offerReady = Boolean(offerDeeplink || offerDeeplinkVal);
+  // Watch session: offer ready after create/renew; ends on Success, Renew (loading),
+  // leave tab (unmount), or maxWatchMs expiry (stop ≠ success).
+  const pollEnabled = !isLoading && !error && offerReady;
+
+  const { status: pollStatus } = useIssuanceSuccessPoll({
+    enabled: pollEnabled,
+    targetUser,
+    credentialConfigurationId: DEFAULT_CREDENTIAL_CONFIGURATION_ID,
+    maxWatchMs: DEFAULT_ISSUANCE_SUCCESS_WATCH_MS,
+    onSuccess: onIssuanceSuccess,
+  });
+  const issuanceSucceeded = pollStatus === 'success';
+
   const selectedOfferMode = getSelectedOfferMode(offerMode, {
     valueAvailable: Boolean(offerDeeplinkVal),
     referenceAvailable: Boolean(offerDeeplink),
@@ -57,47 +83,49 @@ export function CredentialOfferView({
           boxShadow: 'var(--shadow-md)',
         }}
       >
-        <div
-          style={{
-            textAlign: 'center',
-            marginBottom: '28px',
-          }}
-        >
-          <h2
-            style={{
-              margin: '0 0 10px',
-              fontSize: '1.4rem',
-              fontWeight: 600,
-              color: 'var(--color-text)',
-            }}
-          >
-            Credential Offer
-          </h2>
-          <p style={{ margin: 0, color: 'var(--color-muted)', lineHeight: 1.6 }}>
-            Scan the QR code with your EUDI Wallet App or use the offer link to open it directly.
-          </p>
+        {!issuanceSucceeded && (
           <div
             style={{
-              marginTop: '14px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '5px 14px',
-              borderRadius: '999px',
-              border: '1px solid var(--color-border)',
-              backgroundColor: 'var(--color-bg)',
-              fontSize: '0.8rem',
-              fontWeight: 500,
-              color: 'var(--color-muted)',
+              textAlign: 'center',
+              marginBottom: '28px',
             }}
           >
-            {IS_PRE_AUTHORIZED_FLOW ? <Zap size={14} /> : <KeyRound size={14} />}
-            Mode: {IS_PRE_AUTHORIZED_FLOW ? 'Pre-authorized' : 'Authorization code'}
+            <h2
+              style={{
+                margin: '0 0 10px',
+                fontSize: '1.4rem',
+                fontWeight: 600,
+                color: 'var(--color-text)',
+              }}
+            >
+              Credential Offer
+            </h2>
+            <p style={{ margin: 0, color: 'var(--color-muted)', lineHeight: 1.6 }}>
+              Scan the QR code with your EUDI Wallet App or use the offer link to open it directly.
+            </p>
+            <div
+              style={{
+                marginTop: '14px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '5px 14px',
+                borderRadius: '999px',
+                border: '1px solid var(--color-border)',
+                backgroundColor: 'var(--color-bg)',
+                fontSize: '0.8rem',
+                fontWeight: 500,
+                color: 'var(--color-muted)',
+              }}
+            >
+              {IS_PRE_AUTHORIZED_FLOW ? <Zap size={14} /> : <KeyRound size={14} />}
+              Mode: {IS_PRE_AUTHORIZED_FLOW ? 'Pre-authorized' : 'Authorization code'}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* An offer error replaces the QR area, so hide the advisory banner with it. */}
-        {!error && limitWarning && (
+        {!error && !issuanceSucceeded && limitWarning && (
           <div style={{ marginBottom: '28px' }}>
             <WarningState message={formatIssuanceLimitWarning(limitWarning)} />
           </div>
@@ -110,13 +138,48 @@ export function CredentialOfferView({
             minHeight: '420px',
           }}
         >
-          {isLoading && <LoadingState label="Renewing credential offer..." />}
+          {issuanceSucceeded && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '16px',
+                textAlign: 'center',
+                color: 'var(--color-text)',
+              }}
+              aria-live="polite"
+            >
+              <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 600 }}>
+                Credential added successfully!
+              </h2>
+              <p style={{ margin: 0, color: 'var(--color-muted)', lineHeight: 1.6 }}>
+                Issuance completed for this offer session.
+              </p>
+              <div style={{ lineHeight: 0 }} aria-hidden="true">
+                <svg viewBox="0 0 64 64" width="64" height="64" focusable="false">
+                  <circle cx="32" cy="32" r="30" fill="#2e7d32" />
+                  <path
+                    d="M18 33.5 27.5 43 46 22.5"
+                    fill="none"
+                    stroke="#fff"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+            </div>
+          )}
 
-          {!isLoading && error && (
+          {!issuanceSucceeded && isLoading && <LoadingState label="Renewing credential offer..." />}
+
+          {!issuanceSucceeded && !isLoading && error && (
             <ErrorState message={error} actionLabel="Try Again" onAction={onRetry} />
           )}
 
-          {!isLoading && !error && selectedOffer.link && (
+          {!issuanceSucceeded && !isLoading && !error && selectedOffer.link && (
             <OfferCard
               title={selectedOffer.title}
               description={selectedOffer.description}
