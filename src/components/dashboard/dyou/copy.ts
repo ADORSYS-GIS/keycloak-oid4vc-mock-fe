@@ -16,6 +16,8 @@ export type DyouIssuanceCopy = {
   renewOfferLabel: string;
   byReference: string;
   byValue: string;
+  successTitle: string;
+  successText: string;
 };
 
 const COPY: Record<DyouLocale, DyouIssuanceCopy> = {
@@ -36,6 +38,8 @@ const COPY: Record<DyouLocale, DyouIssuanceCopy> = {
     renewOfferLabel: 'Renew credential offer',
     byReference: 'By reference',
     byValue: 'By value',
+    successTitle: 'Credential added successfully!',
+    successText: 'You will be redirected automatically.',
   },
   de: {
     buttonLabel: 'Hinzufügen zu d-you Wallet',
@@ -55,6 +59,8 @@ const COPY: Record<DyouLocale, DyouIssuanceCopy> = {
     renewOfferLabel: 'Credential Offer erneuern',
     byReference: 'Per Referenz',
     byValue: 'Per Wert',
+    successTitle: 'Nachweis erfolgreich hinzugefügt!',
+    successText: 'Du wirst automatisch zurückgeleitet.',
   },
 };
 

@@ -6,6 +6,7 @@ import { AuthContext } from '../context/AuthContext';
 import type { AuthContextType } from '../types';
 
 const getIssuedCredentials = vi.fn();
+const getIssuedCredentialStatus = vi.fn();
 const getRealmUsers = vi.fn();
 const revokeIssuedCredential = vi.fn();
 const getCredentialOfferDeeplink = vi.fn();
@@ -17,6 +18,7 @@ vi.mock('../services/oid4vc.service', () => ({
   DEFAULT_CREDENTIAL_CONFIGURATION_ID: 'IdentityCredential',
   default: {
     getIssuedCredentials: (...args: unknown[]) => getIssuedCredentials(...args),
+    getIssuedCredentialStatus: (...args: unknown[]) => getIssuedCredentialStatus(...args),
     getIssuedCredentialLimits: (...args: unknown[]) => getIssuedCredentialLimits(...args),
     getRealmUsers: (...args: unknown[]) => getRealmUsers(...args),
     revokeIssuedCredential: (...args: unknown[]) => revokeIssuedCredential(...args),
@@ -40,6 +42,7 @@ describe('d-you issuance touchpoint (flag on)', () => {
     getCredentialOfferDeeplink.mockResolvedValue('openid-credential-offer://offer');
     getIssuedCredentialLimits.mockResolvedValue([]);
     getIssuedCredentials.mockResolvedValue([]);
+    getIssuedCredentialStatus.mockResolvedValue([]);
     getRealmUsers.mockResolvedValue([]);
   });
 
@@ -103,5 +106,42 @@ describe('d-you issuance touchpoint (flag on)', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(entry).toHaveFocus();
+  });
+
+  it('shows guide Success when a new matching credential appears', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    getIssuedCredentialStatus.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      {
+        credentialId: 'cred-new',
+        credentialType: 'IdentityCredential',
+        status: 'VALID',
+      },
+    ]);
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByText('Add credential now')).toBeInTheDocument());
+    await waitFor(() => expect(getIssuedCredentialStatus).toHaveBeenCalled());
+
+    await vi.advanceTimersByTimeAsync(2600);
+
+    await waitFor(() =>
+      expect(within(dialog).getByText('Credential added successfully!')).toBeInTheDocument()
+    );
+    expect(within(dialog).getByText('You will be redirected automatically.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Add credential now')).not.toBeInTheDocument();
+
+    await vi.advanceTimersByTimeAsync(2500);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    vi.useRealTimers();
   });
 });

@@ -108,12 +108,12 @@ const Dashboard = () => {
   // dashboard keeps working exactly as before (no warning shown).
   const loadCredentialLimits = useCallback(async () => {
     try {
-      setCredentialLimits(await oid4vcService.getIssuedCredentialLimits());
+      setCredentialLimits(await oid4vcService.getIssuedCredentialLimits(getActiveTargetUser()));
     } catch (error) {
       console.warn('Failed to retrieve credential issuance limits', error);
       setCredentialLimits([]);
     }
-  }, []);
+  }, [getActiveTargetUser]);
 
   const prepareQr = useCallback(async () => {
     const requestId = ++offerRequestId.current;
@@ -199,6 +199,12 @@ const Dashboard = () => {
       loadIssuedCredentials();
     }
   }, [activeTab, loadIssuedCredentials]);
+
+  // After poll-based Success: refresh quota warning and warm the credentials list.
+  const handleIssuanceSuccess = useCallback(() => {
+    void loadCredentialLimits();
+    void loadIssuedCredentials();
+  }, [loadCredentialLimits, loadIssuedCredentials]);
 
   const openRevocationDialog = (credential: DisplayIssuedCredential) => {
     if (!credential.id) {
@@ -374,8 +380,10 @@ const Dashboard = () => {
                   credentialLimits,
                   DEFAULT_CREDENTIAL_CONFIGURATION_ID
                 )}
+                targetUser={getActiveTargetUser()}
                 onStartIssuance={startDyouIssuance}
                 onRenewOffer={prepareQr}
+                onIssuanceSuccess={handleIssuanceSuccess}
               />
             ) : (
               <CredentialOfferView
@@ -387,7 +395,9 @@ const Dashboard = () => {
                   credentialLimits,
                   DEFAULT_CREDENTIAL_CONFIGURATION_ID
                 )}
+                targetUser={getActiveTargetUser()}
                 onRetry={prepareQr}
+                onIssuanceSuccess={handleIssuanceSuccess}
               />
             )
           ) : (
