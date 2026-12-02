@@ -112,7 +112,8 @@ All asset URLs, the `config.js` reference and the client-side routing are then r
 
 ## Run with Docker
 
-The published image listens on port `8080`.
+The published image listens on port `8080`. For the EKS deployment, see the
+[Helm chart instructions](helm/README.md).
 
 Use the `-e` flag only for environment variables you want to override. If you omit a variable, the application uses the default value provided by the image:
 

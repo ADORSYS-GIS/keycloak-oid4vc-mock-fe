@@ -1,0 +1,68 @@
+app-template:
+  global:
+    fullnameOverride: oid4vci-mock-fe
+
+  controllers:
+    main:
+      enabled: true
+      type: deployment
+      replicas: 1
+      containers:
+        main:
+          image:
+            repository: ghcr.io/adorsys-gis/keycloak-oid4vc-mock-fe
+            tag: "0.1.0"
+            pullPolicy: IfNotPresent
+          env:
+            VITE_KEYCLOAK_URL: "https://keycloak.eudi-adorsys.com"
+            VITE_KEYCLOAK_REALM: "oid4vci-demo-env"
+            VITE_KEYCLOAK_CLIENT_ID: "oid4vc-demo-public"
+            VITE_OID4VC_DEFAULT_CREDENTIAL_CONFIGURATION_ID: "IdentityCredential"
+            VITE_OID4VC_PRE_AUTHORIZED: "false"
+          ports:
+            - name: http
+              containerPort: 8080
+          probes:
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /
+                  port: 8080
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /
+                  port: 8080
+
+  service:
+    main:
+      enabled: true
+      controller: main
+      type: ClusterIP
+      ports:
+        http:
+          enabled: true
+          primary: true
+          port: 8080
+          targetPort: 8080
+          protocol: HTTP
+
+  ingress:
+    main:
+      enabled: true
+      className: nginx
+      annotations:
+        external-dns.alpha.kubernetes.io/hostname: oid4vci-mock-fe.eudi-adorsys.com
+      hosts:
+        - host: oid4vci-mock-fe.eudi-adorsys.com
+          paths:
+            - path: /
+              pathType: Prefix
+      tls:
+        - secretName: eudi-adorsys-tls
+          hosts:
+            - oid4vci-mock-fe.eudi-adorsys.com
