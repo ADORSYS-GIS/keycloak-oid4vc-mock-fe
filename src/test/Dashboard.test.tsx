@@ -15,6 +15,7 @@ const getIssuedCredentialLimits = vi.fn();
 
 vi.mock('../services/oid4vc.service', () => ({
   IS_PRE_AUTHORIZED_FLOW: false,
+  IS_DYOU_ISSUANCE_UI: false,
   DEFAULT_CREDENTIAL_CONFIGURATION_ID: 'IdentityCredential',
   default: {
     getIssuedCredentialsFor: (...args: unknown[]) => getIssuedCredentialsFor(...args),

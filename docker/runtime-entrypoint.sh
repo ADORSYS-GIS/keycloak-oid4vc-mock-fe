@@ -20,6 +20,7 @@ config_file=/usr/share/nginx/html/config.js
   write_if_set VITE_KEYCLOAK_CLIENT_ID "${VITE_KEYCLOAK_CLIENT_ID:-}"
   write_if_set VITE_OID4VC_DEFAULT_CREDENTIAL_CONFIGURATION_ID "${VITE_OID4VC_DEFAULT_CREDENTIAL_CONFIGURATION_ID:-}"
   write_if_set VITE_OID4VC_PRE_AUTHORIZED "${VITE_OID4VC_PRE_AUTHORIZED:-}"
+  write_if_set VITE_DYOU_ISSUANCE_UI "${VITE_DYOU_ISSUANCE_UI:-}"
   echo '};'
 } > "$config_file"
 
