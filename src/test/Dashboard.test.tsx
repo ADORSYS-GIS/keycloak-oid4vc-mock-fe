@@ -8,6 +8,7 @@ import type { AuthContextType } from '../types';
 
 const getIssuedCredentialsFor = vi.fn();
 const getIssuedCredentials = vi.fn();
+const getIssuedCredentialStatus = vi.fn();
 const getRealmUsers = vi.fn();
 const revokeIssuedCredential = vi.fn();
 const getCredentialOfferDeeplink = vi.fn();
@@ -15,10 +16,12 @@ const getIssuedCredentialLimits = vi.fn();
 
 vi.mock('../services/oid4vc.service', () => ({
   IS_PRE_AUTHORIZED_FLOW: false,
+  IS_DYOU_ISSUANCE_UI: false,
   DEFAULT_CREDENTIAL_CONFIGURATION_ID: 'IdentityCredential',
   default: {
     getIssuedCredentialsFor: (...args: unknown[]) => getIssuedCredentialsFor(...args),
     getIssuedCredentials: (...args: unknown[]) => getIssuedCredentials(...args),
+    getIssuedCredentialStatus: (...args: unknown[]) => getIssuedCredentialStatus(...args),
     getIssuedCredentialLimits: (...args: unknown[]) => getIssuedCredentialLimits(...args),
     getRealmUsers: (...args: unknown[]) => getRealmUsers(...args),
     revokeIssuedCredential: (...args: unknown[]) => revokeIssuedCredential(...args),
@@ -63,6 +66,7 @@ beforeEach(() => {
   getCredentialOfferDeeplink.mockResolvedValue('openid-credential-offer://offer');
   getRealmUsers.mockResolvedValue(otherUsers);
   getIssuedCredentials.mockResolvedValue([]);
+  getIssuedCredentialStatus.mockResolvedValue([]);
   getIssuedCredentialLimits.mockResolvedValue([]);
   revokeIssuedCredential.mockResolvedValue(undefined);
 });
@@ -373,5 +377,34 @@ describe('server-authoritative credential list', () => {
 
     expect(await screen.findByText('No issued credentials found')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
+  });
+});
+
+describe('default offer success state', () => {
+  it('shows Success when a new matching credential appears while the offer is ready', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    getIssuedCredentialStatus.mockResolvedValue([]);
+
+    renderDashboard(false);
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'By reference' })).toBeInTheDocument()
+    );
+    await waitFor(() => expect(getIssuedCredentialStatus).toHaveBeenCalled());
+
+    getIssuedCredentialStatus.mockResolvedValue([
+      {
+        credentialId: 'cred-new',
+        credentialType: 'IdentityCredential',
+        status: 'VALID',
+      },
+    ]);
+    await vi.advanceTimersByTimeAsync(2600);
+
+    expect(await screen.findByText('Credential added successfully!')).toBeInTheDocument();
+    expect(screen.getByText(/Issuance completed for this offer session/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'By reference' })).not.toBeInTheDocument();
+
+    vi.useRealTimers();
   });
 });

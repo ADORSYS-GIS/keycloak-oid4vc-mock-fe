@@ -90,6 +90,10 @@ export const DEFAULT_CREDENTIAL_CONFIGURATION_ID =
 export const IS_PRE_AUTHORIZED_FLOW =
   readConfig('VITE_OID4VC_PRE_AUTHORIZED').trim().toLowerCase() === 'true';
 
+/** Feature flag for the official d-you issuance button + modal. */
+export const IS_DYOU_ISSUANCE_UI =
+  readConfig('VITE_DYOU_ISSUANCE_UI').trim().toLowerCase() === 'true';
+
 const EndpointType = {
   KEYCLOAK_26_6_0: 'keycloak_26_6_0',
   PRE_KEYCLOAK_26_6_0: 'pre_keycloak_26_6_0',
@@ -425,9 +429,15 @@ class Oid4vcService {
     return entries.map((entry) => this.toIssuedCredential(entry));
   }
 
-  async getIssuedCredentialLimits(): Promise<IssuedCredentialLimit[]> {
+  /**
+   * Reads the optional `limits` array from `/status-list/issued-credential-status`.
+   * Pass `targetUser` in admin mode so the quota warning matches the selected holder.
+   */
+  async getIssuedCredentialLimits(targetUser?: string): Promise<IssuedCredentialLimit[]> {
+    const queryString = this.buildQueryString({ target_user: targetUser });
+    const suffix = queryString ? `?${queryString}` : '';
     const response = await fetch(
-      `${this.getBaseUrl()}${Oid4vcService.ENDPOINTS.ISSUED_CREDENTIAL_STATUS}`,
+      `${this.getBaseUrl()}${Oid4vcService.ENDPOINTS.ISSUED_CREDENTIAL_STATUS}${suffix}`,
       { headers: await this.getAuthHeaders() }
     );
 

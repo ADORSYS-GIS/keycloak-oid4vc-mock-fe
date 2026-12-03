@@ -11,6 +11,22 @@ The dashboard has two top-level tabs:
 - `Credential Offer`: displays a single QR code at a time. `By reference` is the default view and appears before `By value`.
 - `Credentials`: lists issued credentials for the authenticated user and exposes the `Revoke` action.
 
+When `VITE_DYOU_ISSUANCE_UI=true`, the Credential Offer tab instead shows the official d-you **Add to d-you Wallet** button. The offer is created only after the user opens the issuance modal (not on dashboard load). The modal keeps both by-reference and by-value offer formats.
+
+### Issuance Success States (spike notes)
+
+Against the [d-you issuance flow](https://bmi.usercontent.opencode.de/eudi-wallet/developer-guide/eaa/guide/touchpoint_design/#issuance-flow), checked on **Keycloak 26.8.0** with **token-status-plugin 1.0.0-SNAPSHOT**:
+
+| Guide state | Feasible?       | Notes                                                                                                                                                                                              |
+| ----------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Loading** | **No**          | No issuer signal for QR scanned / wallet opened.                                                                                                                                                   |
+| **Success** | **Approximate** | Poll `issued-credential-status` for a new matching `credentialId` during a bounded watch session. Never infer from timeout. d-you uses guide Success copy and auto-closes; default UI keeps Renew. |
+| **Failure** | **No**          | No wallet/OID4VCI notification callback. Portal offer errors stay separate.                                                                                                                        |
+
+**Matching:** active holder (`target_user` when admin) + credential configuration id. Watch session starts when the offer is ready (default UI) or the modal is open with a ready offer (d-you); ends on Success, renew/close, leave offer surface, or a 5-minute max window (stop ≠ success). Re-baselines on the next session. Not offer-nonce scoped.
+
+**Gaps:** no wallet-opened event; no notification endpoint; offer not marked consumed; possible false-positive (other same-type issuance during the watch window) or false-negative (issued before baseline snapshot or after the watch window).
+
 The credential offer QR code can be toggled between:
 
 - `By reference`: encodes `openid-credential-offer://?credential_offer_uri=...`
@@ -153,10 +169,10 @@ The token-status-list plugin can cap how many non-revoked credentials a holder m
 
 The client is not responsible for configuring or enforcing the limit. It only warns:
 
-- On load, and again when the credential offer is refreshed, the dashboard reads the optional `limits` array from `GET .../status-list/issued-credential-status`.
+- On load, and again when the credential offer is refreshed, the dashboard reads the optional `limits` array from `GET .../status-list/issued-credential-status` (with `target_user` in admin mode).
 - On the `Credential Offer` tab, when the entry for `VITE_OID4VC_DEFAULT_CREDENTIAL_CONFIGURATION_ID` has `remaining: 0`, an advisory warning is shown above the QR code.
 - The QR code stays visible and scannable. The warning is advisory; enforcement stays on the plugin.
-- After a successful revocation, the client reloads `limits` so the warning clears when a slot is free.
+- After a successful revocation or poll-based issuance Success, the client reloads `limits` (and warms the credentials list) so the warning stays accurate.
 - If the `limits` payload is missing, empty, or the endpoint fails, no warning is shown and all existing flows continue unchanged.
 
 ## Admin-Initiated Flows (Admin Mode)
