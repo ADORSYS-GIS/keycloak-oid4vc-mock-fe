@@ -11,7 +11,7 @@ The dashboard has two top-level tabs:
 - `Credential Offer`: displays a single QR code at a time. `By reference` is the default view and appears before `By value`.
 - `Credentials`: lists issued credentials for the authenticated user and exposes the `Revoke` action.
 
-When `VITE_DYOU_ISSUANCE_UI=true`, the Credential Offer tab instead shows the official d-you **Add to d-you Wallet** button. The offer is created only after the user opens the issuance modal (not on dashboard load). The modal keeps both by-reference and by-value offer formats.
+When `VITE_DYOU_ISSUANCE_UI=true`, the Credential Offer tab instead shows the official d-you **Add to d-you Wallet** button. The offer is created only after the user opens the issuance modal (not on dashboard load). The modal keeps both by-reference and by-value offer formats. Closing the modal cancels the client-side issuance attempt (in-flight offer responses are ignored and local offer state is cleared); offers already created on the server are not revoked.
 
 The credential offer QR code can be toggled between:
 

@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '../components/Dashboard';
 import { AuthContext } from '../context/AuthContext';
 import type { AuthContextType } from '../types';
@@ -37,10 +37,15 @@ const authContext: AuthContextType = {
 describe('d-you issuance touchpoint (flag on)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
     getCredentialOfferDeeplink.mockResolvedValue('openid-credential-offer://offer');
     getIssuedCredentialLimits.mockResolvedValue([]);
     getIssuedCredentials.mockResolvedValue([]);
     getRealmUsers.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('does not create an offer on dashboard load', async () => {
@@ -83,7 +88,7 @@ describe('d-you issuance touchpoint (flag on)', () => {
     expect(
       within(dialog).getByRole('link', { name: 'What is the d-you Wallet?' })
     ).toBeInTheDocument();
-    expect(within(dialog).getByText(/Cannot open the wallet app/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/open this offer on another device/i)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'By reference' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'By value' })).toBeInTheDocument();
   });
@@ -103,5 +108,393 @@ describe('d-you issuance touchpoint (flag on)', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(entry).toHaveFocus();
+  });
+
+  it('ignores in-flight offer results after the modal is closed', async () => {
+    const user = userEvent.setup();
+    const pending: Array<(value: string) => void> = [];
+    getCredentialOfferDeeplink.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          pending.push(resolve);
+        })
+    );
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    const entry = await screen.findByRole('button', { name: 'Add to d-you Wallet' });
+    await user.click(entry);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await waitFor(() => expect(pending.length).toBeGreaterThanOrEqual(2));
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    pending.splice(0).forEach((resolve) => resolve('openid-credential-offer://stale'));
+    getCredentialOfferDeeplink.mockResolvedValue('openid-credential-offer://fresh');
+
+    await user.click(entry);
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('link', { name: 'Add to d-you Wallet' })).toHaveAttribute(
+        'href',
+        'openid-credential-offer://fresh'
+      )
+    );
+  });
+
+  it('shows a manual copy field when clipboard write fails', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'));
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Copy offer link' })).toBeEnabled()
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Copy offer link' }));
+
+    expect(
+      await within(dialog).findByText(/Could not copy automatically/i)
+    ).toBeInTheDocument();
+    const offerInput = within(dialog).getByLabelText(
+      'Credential offer link'
+    ) as HTMLInputElement;
+    expect(offerInput).toHaveValue('openid-credential-offer://offer');
+    offerInput.blur();
+    fireEvent.focus(offerInput);
+    expect(offerInput.selectionStart).toBe(0);
+    expect(offerInput.selectionEnd).toBe(offerInput.value.length);
+  });
+
+  it('shows an error and renews after offer creation fails', async () => {
+    const user = userEvent.setup();
+    getCredentialOfferDeeplink
+      .mockRejectedValueOnce(new Error('offer failed'))
+      .mockRejectedValueOnce(new Error('offer failed'))
+      .mockResolvedValue('openid-credential-offer://recovered');
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(
+      await within(dialog).findByText(/Failed to retrieve credential offer/i)
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Renew credential offer' }));
+    await waitFor(() =>
+      expect(within(dialog).getByRole('link', { name: 'Add to d-you Wallet' })).toHaveAttribute(
+        'href',
+        'openid-credential-offer://recovered'
+      )
+    );
+  });
+
+  it('switches between distinct by-reference and by-value offers', async () => {
+    const user = userEvent.setup();
+    getCredentialOfferDeeplink.mockImplementation((byReference: boolean) =>
+      Promise.resolve(
+        byReference
+          ? 'openid-credential-offer://by-ref'
+          : 'openid-credential-offer://by-val'
+      )
+    );
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await waitFor(() =>
+      expect(within(dialog).getByRole('link', { name: 'Add to d-you Wallet' })).toHaveAttribute(
+        'href',
+        'openid-credential-offer://by-ref'
+      )
+    );
+    expect(within(dialog).getByRole('button', { name: 'By reference' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'By value' }));
+    expect(within(dialog).getByRole('link', { name: 'Add to d-you Wallet' })).toHaveAttribute(
+      'href',
+      'openid-credential-offer://by-val'
+    );
+    expect(within(dialog).getByRole('button', { name: 'By value' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'By reference' }));
+    expect(within(dialog).getByRole('link', { name: 'Add to d-you Wallet' })).toHaveAttribute(
+      'href',
+      'openid-credential-offer://by-ref'
+    );
+  });
+
+  it('renders German issuance copy when the browser locale is de', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('de-DE');
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Hinzufügen zu d-you Wallet' })
+    );
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).getByText('Jetzt Nachweis hinzufügen')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('link', { name: 'Hinzufügen zu d-you Wallet' })
+      ).toBeInTheDocument()
+    );
+    expect(within(dialog).getByRole('button', { name: 'Per Referenz' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Per Wert' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Offer-Link kopieren' })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('link', { name: 'Was ist die d-you Wallet?' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows an issuance limit warning on the entry screen', async () => {
+    getIssuedCredentialLimits.mockResolvedValue([
+      {
+        credentialConfigurationId: 'IdentityCredential',
+        max: 1,
+        remaining: 0,
+        activeCount: 1,
+        overflowPolicy: 'REJECT',
+      },
+    ]);
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    expect(await screen.findByText(/reached the issuance limit/i)).toBeInTheDocument();
+  });
+
+  it('announces a successful clipboard copy', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Copy offer link' })).toBeEnabled()
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Copy offer link' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(within(dialog).getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Copied', { selector: '.dyou-modal__copy-status' })
+    ).toBeInTheDocument();
+
+    await waitFor(
+      () => expect(within(dialog).getByRole('button', { name: 'Copy offer link' })).toBeInTheDocument(),
+      { timeout: 3000 }
+    );
+  });
+
+  it('falls back to by-value when only that offer is available', async () => {
+    const user = userEvent.setup();
+    getCredentialOfferDeeplink.mockImplementation((byReference: boolean) =>
+      Promise.resolve(byReference ? '' : 'openid-credential-offer://by-val-only')
+    );
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('link', { name: 'Add to d-you Wallet' })).toHaveAttribute(
+        'href',
+        'openid-credential-offer://by-val-only'
+      )
+    );
+    expect(within(dialog).getByRole('button', { name: 'By reference' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'By value' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
+  it('shows renew when the offer payload is empty', async () => {
+    const user = userEvent.setup();
+    getCredentialOfferDeeplink.mockResolvedValue('');
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Renew credential offer' })).toBeEnabled()
+    );
+    expect(within(dialog).queryByRole('link', { name: 'Add to d-you Wallet' })).not.toBeInTheDocument();
+  });
+
+  it('keeps by-reference when by-value is unavailable', async () => {
+    const user = userEvent.setup();
+    getCredentialOfferDeeplink.mockImplementation((byReference: boolean) =>
+      Promise.resolve(byReference ? 'openid-credential-offer://by-ref-only' : '')
+    );
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('link', { name: 'Add to d-you Wallet' })).toHaveAttribute(
+        'href',
+        'openid-credential-offer://by-ref-only'
+      )
+    );
+    expect(within(dialog).getByRole('button', { name: 'By value' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('wraps focus with Tab and Shift+Tab inside the modal', async () => {
+    const user = userEvent.setup();
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Copy offer link' })).toBeEnabled()
+    );
+
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    close.focus();
+    await user.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(within(dialog).getByRole('link', { name: 'What is the d-you Wallet?' })).toHaveFocus();
+
+    within(dialog).getByRole('link', { name: 'What is the d-you Wallet?' }).focus();
+    await user.tab();
+    expect(close).toHaveFocus();
+
+    const outside = document.createElement('button');
+    outside.textContent = 'outside';
+    document.body.appendChild(outside);
+    outside.focus();
+    expect(dialog.contains(document.activeElement)).toBe(false);
+    await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.tab({ shift: true });
+    outside.focus();
+    await user.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    const nativeQuery = dialog.querySelectorAll.bind(dialog);
+    const querySpy = vi.spyOn(dialog, 'querySelectorAll').mockImplementation(((
+      selectors: string
+    ) => {
+      if (String(selectors).includes('button:not([disabled])')) {
+        return [] as unknown as NodeListOf<Element>;
+      }
+      return nativeQuery(selectors);
+    }) as typeof dialog.querySelectorAll);
+    await user.tab();
+    querySpy.mockRestore();
+    outside.remove();
+  });
+
+  it('keeps keyboard focus inside the modal after renew enters loading', async () => {
+    const user = userEvent.setup();
+    let releaseRenew: ((value: string) => void) | undefined;
+    getCredentialOfferDeeplink
+      .mockResolvedValueOnce('openid-credential-offer://by-ref')
+      .mockResolvedValueOnce('openid-credential-offer://by-val')
+      .mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            releaseRenew = resolve;
+          })
+      )
+      .mockResolvedValueOnce('openid-credential-offer://by-val-renewed');
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Renew credential offer' })).toBeEnabled()
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Renew credential offer' }));
+    expect(within(dialog).getByText(/Preparing credential offer/i)).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    });
+
+    await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    releaseRenew?.('openid-credential-offer://by-ref-renewed');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Renew credential offer' })).toBeInTheDocument()
+    );
   });
 });

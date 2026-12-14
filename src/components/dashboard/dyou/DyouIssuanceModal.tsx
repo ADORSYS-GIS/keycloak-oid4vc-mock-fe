@@ -6,6 +6,15 @@ import './dyou.css';
 
 type OfferMode = 'reference' | 'value';
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) => element.getAttribute('aria-hidden') !== 'true'
+  );
+}
+
 export function DyouIssuanceModal({
   locale,
   copy,
@@ -29,7 +38,8 @@ export function DyouIssuanceModal({
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [offerMode, setOfferMode] = useState<OfferMode>('reference');
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const offerLinkInputRef = useRef<HTMLInputElement>(null);
 
   const selectedMode =
     offerMode === 'value' && offerDeeplinkVal
@@ -40,6 +50,12 @@ export function DyouIssuanceModal({
           ? 'value'
           : 'reference';
   const selectedOffer = selectedMode === 'value' ? offerDeeplinkVal : offerDeeplink;
+
+  const focusDialogFallback = () => {
+    const dialog = dialogRef.current;
+    const focusable = dialog ? getFocusableElements(dialog) : [];
+    (focusable[0] ?? closeRef.current)?.focus();
+  };
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -53,7 +69,21 @@ export function DyouIssuanceModal({
     };
   }, []);
 
+  // When renew/loading/error remounts controls, focus can escape to <body>.
+  // Pull it back so keyboard users stay inside the dialog across transitions.
   useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const active = document.activeElement;
+    if (!active || !dialog.contains(active)) {
+      focusDialogFallback();
+    }
+  }, [isLoading, error, selectedOffer]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -61,19 +91,26 @@ export function DyouIssuanceModal({
         return;
       }
 
-      if (event.key !== 'Tab' || !dialogRef.current) return;
+      if (event.key !== 'Tab') return;
 
-      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
+      const focusable = getFocusableElements(dialog);
       if (focusable.length === 0) return;
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      const active = document.activeElement as HTMLElement | null;
+      const focusInside = Boolean(active && dialog.contains(active));
+
+      if (!focusInside) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+
+      if (event.shiftKey && active === first) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && active === last) {
         event.preventDefault();
         first.focus();
       }
@@ -87,10 +124,11 @@ export function DyouIssuanceModal({
     if (!selectedOffer) return;
     try {
       await navigator.clipboard.writeText(selectedOffer);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch (copyError) {
-      console.warn('Failed to copy offer link', copyError);
+      setCopyStatus('copied');
+      window.setTimeout(() => setCopyStatus('idle'), 2000);
+    } catch {
+      setCopyStatus('failed');
+      window.setTimeout(() => offerLinkInputRef.current?.select(), 0);
     }
   };
 
@@ -146,7 +184,7 @@ export function DyouIssuanceModal({
           <>
             <p className="dyou-modal__text">{copy.otherDevicePrompt}</p>
 
-            <div className="dyou-modal__mode-toggle" role="group" aria-label="Offer format">
+            <div className="dyou-modal__mode-toggle" role="group" aria-label={copy.offerFormatLabel}>
               <button
                 type="button"
                 aria-pressed={selectedMode === 'reference'}
@@ -178,12 +216,32 @@ export function DyouIssuanceModal({
 
             <div className="dyou-modal__actions">
               <button type="button" className="dyou-modal__secondary" onClick={copyOfferLink}>
-                {copied ? 'Copied' : 'Copy offer link'}
+                {copyStatus === 'copied' ? copy.copyOfferLinkCopied : copy.copyOfferLinkLabel}
               </button>
               <button type="button" className="dyou-modal__secondary" onClick={onRenew}>
                 {copy.renewOfferLabel}
               </button>
             </div>
+
+            <p className="dyou-modal__copy-status" aria-live="polite">
+              {copyStatus === 'copied'
+                ? copy.copyOfferLinkCopied
+                : copyStatus === 'failed'
+                  ? copy.copyOfferLinkFailed
+                  : ''}
+            </p>
+
+            {copyStatus === 'failed' && (
+              <input
+                ref={offerLinkInputRef}
+                className="dyou-modal__offer-link"
+                type="text"
+                readOnly
+                value={selectedOffer}
+                aria-label={copy.offerLinkInputLabel}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            )}
 
             <a
               className="dyou-modal__info"

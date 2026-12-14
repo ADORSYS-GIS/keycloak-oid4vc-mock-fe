@@ -148,6 +148,16 @@ const Dashboard = () => {
     void prepareQr();
   }, [prepareQr]);
 
+  // Closing the d-you modal abandons the client flow: ignore in-flight offer responses
+  // and clear local offer state. Server-created offers are not revoked here.
+  const cancelDyouIssuance = useCallback(() => {
+    offerRequestId.current += 1;
+    setIsLoading(false);
+    setError(null);
+    setOfferDeeplink(null);
+    setOfferDeeplinkVal(null);
+  }, []);
+
   // Cancels any credential load that is still running, then hands out the number and
   // cancellation signal the next load will use.
   const beginCredentialsLoad = useCallback((): { requestId: number; signal: AbortSignal } => {
@@ -376,6 +386,7 @@ const Dashboard = () => {
                 )}
                 onStartIssuance={startDyouIssuance}
                 onRenewOffer={prepareQr}
+                onCancelIssuance={cancelDyouIssuance}
               />
             ) : (
               <CredentialOfferView

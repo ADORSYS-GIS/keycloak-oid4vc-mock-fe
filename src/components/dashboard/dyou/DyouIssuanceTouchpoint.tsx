@@ -15,6 +15,7 @@ export function DyouIssuanceTouchpoint({
   limitWarning,
   onStartIssuance,
   onRenewOffer,
+  onCancelIssuance,
 }: {
   isLoading: boolean;
   error: string | null;
@@ -23,6 +24,7 @@ export function DyouIssuanceTouchpoint({
   limitWarning: IssuedCredentialLimit | null;
   onStartIssuance: () => void;
   onRenewOffer: () => void;
+  onCancelIssuance: () => void;
 }) {
   const locale = resolveDyouLocale();
   const copy = getDyouIssuanceCopy(locale);
@@ -36,6 +38,7 @@ export function DyouIssuanceTouchpoint({
 
   const closeModal = () => {
     setOpen(false);
+    onCancelIssuance();
     entryButtonRef.current?.focus();
   };
 

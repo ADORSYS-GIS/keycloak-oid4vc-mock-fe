@@ -16,6 +16,11 @@ export type DyouIssuanceCopy = {
   renewOfferLabel: string;
   byReference: string;
   byValue: string;
+  offerFormatLabel: string;
+  copyOfferLinkLabel: string;
+  copyOfferLinkCopied: string;
+  copyOfferLinkFailed: string;
+  offerLinkInputLabel: string;
 };
 
 const COPY: Record<DyouLocale, DyouIssuanceCopy> = {
@@ -29,13 +34,18 @@ const COPY: Record<DyouLocale, DyouIssuanceCopy> = {
     infoLinkHref: 'https://eudi-wallet.gov.de',
     closeLabel: 'Close',
     walletRequiredBeforeStart: 'You need the d-you Wallet app to complete this step.',
-    walletUnavailableHint: 'Cannot open the wallet app? Copy the offer link below.',
+    walletUnavailableHint: 'Want to open this offer on another device? Copy the link below.',
     qrAccessibleName:
       'Credential offer QR code. Use the Add to d-you Wallet button if you cannot scan.',
     preparingOfferLabel: 'Preparing credential offer…',
     renewOfferLabel: 'Renew credential offer',
     byReference: 'By reference',
     byValue: 'By value',
+    offerFormatLabel: 'Offer format',
+    copyOfferLinkLabel: 'Copy offer link',
+    copyOfferLinkCopied: 'Copied',
+    copyOfferLinkFailed: 'Could not copy automatically. Select and copy the link below.',
+    offerLinkInputLabel: 'Credential offer link',
   },
   de: {
     buttonLabel: 'Hinzufügen zu d-you Wallet',
@@ -48,13 +58,20 @@ const COPY: Record<DyouLocale, DyouIssuanceCopy> = {
     infoLinkHref: 'https://eudi-wallet.gov.de',
     closeLabel: 'Schließen',
     walletRequiredBeforeStart: 'Du brauchst die d-you Wallet App, um diesen Schritt abzuschließen.',
-    walletUnavailableHint: 'Wallet-App lässt sich nicht öffnen? Kopiere den Offer-Link unten.',
+    walletUnavailableHint:
+      'Möchtest du dieses Angebot auf einem anderen Gerät öffnen? Kopiere den Link unten.',
     qrAccessibleName:
       'QR-Code für das Credential Offer. Nutze die Schaltfläche Hinzufügen zu d-you Wallet, wenn du nicht scannen kannst.',
     preparingOfferLabel: 'Credential Offer wird vorbereitet…',
     renewOfferLabel: 'Credential Offer erneuern',
     byReference: 'Per Referenz',
     byValue: 'Per Wert',
+    offerFormatLabel: 'Offer-Format',
+    copyOfferLinkLabel: 'Offer-Link kopieren',
+    copyOfferLinkCopied: 'Kopiert',
+    copyOfferLinkFailed:
+      'Automatisches Kopieren fehlgeschlagen. Link unten markieren und kopieren.',
+    offerLinkInputLabel: 'Credential-Offer-Link',
   },
 };
 
