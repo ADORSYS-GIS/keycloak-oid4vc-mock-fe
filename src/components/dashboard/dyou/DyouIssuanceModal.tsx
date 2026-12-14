@@ -184,7 +184,11 @@ export function DyouIssuanceModal({
           <>
             <p className="dyou-modal__text">{copy.otherDevicePrompt}</p>
 
-            <div className="dyou-modal__mode-toggle" role="group" aria-label={copy.offerFormatLabel}>
+            <div
+              className="dyou-modal__mode-toggle"
+              role="group"
+              aria-label={copy.offerFormatLabel}
+            >
               <button
                 type="button"
                 aria-pressed={selectedMode === 'reference'}

@@ -165,12 +165,8 @@ describe('d-you issuance touchpoint (flag on)', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Copy offer link' }));
 
-    expect(
-      await within(dialog).findByText(/Could not copy automatically/i)
-    ).toBeInTheDocument();
-    const offerInput = within(dialog).getByLabelText(
-      'Credential offer link'
-    ) as HTMLInputElement;
+    expect(await within(dialog).findByText(/Could not copy automatically/i)).toBeInTheDocument();
+    const offerInput = within(dialog).getByLabelText('Credential offer link') as HTMLInputElement;
     expect(offerInput).toHaveValue('openid-credential-offer://offer');
     offerInput.blur();
     fireEvent.focus(offerInput);
@@ -211,9 +207,7 @@ describe('d-you issuance touchpoint (flag on)', () => {
     const user = userEvent.setup();
     getCredentialOfferDeeplink.mockImplementation((byReference: boolean) =>
       Promise.resolve(
-        byReference
-          ? 'openid-credential-offer://by-ref'
-          : 'openid-credential-offer://by-val'
+        byReference ? 'openid-credential-offer://by-ref' : 'openid-credential-offer://by-val'
       )
     );
 
@@ -264,9 +258,7 @@ describe('d-you issuance touchpoint (flag on)', () => {
       </AuthContext.Provider>
     );
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Hinzufügen zu d-you Wallet' })
-    );
+    await user.click(await screen.findByRole('button', { name: 'Hinzufügen zu d-you Wallet' }));
     const dialog = await screen.findByRole('dialog');
 
     expect(within(dialog).getByText('Jetzt Nachweis hinzufügen')).toBeInTheDocument();
@@ -331,7 +323,8 @@ describe('d-you issuance touchpoint (flag on)', () => {
     ).toBeInTheDocument();
 
     await waitFor(
-      () => expect(within(dialog).getByRole('button', { name: 'Copy offer link' })).toBeInTheDocument(),
+      () =>
+        expect(within(dialog).getByRole('button', { name: 'Copy offer link' })).toBeInTheDocument(),
       { timeout: 3000 }
     );
   });
@@ -378,7 +371,9 @@ describe('d-you issuance touchpoint (flag on)', () => {
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: 'Renew credential offer' })).toBeEnabled()
     );
-    expect(within(dialog).queryByRole('link', { name: 'Add to d-you Wallet' })).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('link', { name: 'Add to d-you Wallet' })
+    ).not.toBeInTheDocument();
   });
 
   it('keeps by-reference when by-value is unavailable', async () => {
@@ -494,7 +489,9 @@ describe('d-you issuance touchpoint (flag on)', () => {
 
     releaseRenew?.('openid-credential-offer://by-ref-renewed');
     await waitFor(() =>
-      expect(within(dialog).getByRole('button', { name: 'Renew credential offer' })).toBeInTheDocument()
+      expect(
+        within(dialog).getByRole('button', { name: 'Renew credential offer' })
+      ).toBeInTheDocument()
     );
   });
 });
