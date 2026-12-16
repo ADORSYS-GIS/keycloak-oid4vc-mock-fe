@@ -21,6 +21,7 @@ export type DyouIssuanceCopy = {
   copyOfferLinkCopied: string;
   copyOfferLinkFailed: string;
   offerLinkInputLabel: string;
+  offerLoadError: string;
 };
 
 const COPY: Record<DyouLocale, DyouIssuanceCopy> = {
@@ -46,6 +47,7 @@ const COPY: Record<DyouLocale, DyouIssuanceCopy> = {
     copyOfferLinkCopied: 'Copied',
     copyOfferLinkFailed: 'Could not copy automatically. Select and copy the link below.',
     offerLinkInputLabel: 'Credential offer link',
+    offerLoadError: 'Failed to retrieve credential offer. Please try again.',
   },
   de: {
     buttonLabel: 'Hinzufügen zu d-you Wallet',
@@ -72,6 +74,7 @@ const COPY: Record<DyouLocale, DyouIssuanceCopy> = {
     copyOfferLinkFailed:
       'Automatisches Kopieren fehlgeschlagen. Link unten markieren und kopieren.',
     offerLinkInputLabel: 'Credential-Offer-Link',
+    offerLoadError: 'Credential Offer konnte nicht geladen werden. Bitte versuche es erneut.',
   },
 };
 

@@ -38,7 +38,11 @@ export function DyouIssuanceModal({
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [offerMode, setOfferMode] = useState<OfferMode>('reference');
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [copyState, setCopyState] = useState<{
+    offer: string;
+    status: 'copied' | 'failed';
+  } | null>(null);
+  const copyResetTimerRef = useRef<number | null>(null);
   const offerLinkInputRef = useRef<HTMLInputElement>(null);
 
   const selectedMode =
@@ -50,6 +54,17 @@ export function DyouIssuanceModal({
           ? 'value'
           : 'reference';
   const selectedOffer = selectedMode === 'value' ? offerDeeplinkVal : offerDeeplink;
+  const copyStatus: 'idle' | 'copied' | 'failed' =
+    copyState && copyState.offer === selectedOffer ? copyState.status : 'idle';
+
+  const clearCopyResetTimer = () => {
+    if (copyResetTimerRef.current !== null) {
+      window.clearTimeout(copyResetTimerRef.current);
+      copyResetTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearCopyResetTimer, []);
 
   const focusDialogFallback = () => {
     const dialog = dialogRef.current;
@@ -120,15 +135,35 @@ export function DyouIssuanceModal({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  const handleSelectMode = (mode: OfferMode) => {
+    clearCopyResetTimer();
+    setCopyState(null);
+    setOfferMode(mode);
+  };
+
+  const handleRenew = () => {
+    clearCopyResetTimer();
+    setCopyState(null);
+    onRenew();
+  };
+
   const copyOfferLink = async () => {
     if (!selectedOffer) return;
+    const offerToCopy = selectedOffer;
+    clearCopyResetTimer();
     try {
-      await navigator.clipboard.writeText(selectedOffer);
-      setCopyStatus('copied');
-      window.setTimeout(() => setCopyStatus('idle'), 2000);
+      await navigator.clipboard.writeText(offerToCopy);
+      setCopyState({ offer: offerToCopy, status: 'copied' });
+      copyResetTimerRef.current = window.setTimeout(() => {
+        setCopyState(null);
+        copyResetTimerRef.current = null;
+      }, 2000);
     } catch {
-      setCopyStatus('failed');
-      window.setTimeout(() => offerLinkInputRef.current?.select(), 0);
+      setCopyState({ offer: offerToCopy, status: 'failed' });
+      window.setTimeout(() => {
+        offerLinkInputRef.current?.focus();
+        offerLinkInputRef.current?.select();
+      }, 0);
     }
   };
 
@@ -163,9 +198,9 @@ export function DyouIssuanceModal({
 
         {!isLoading && error && (
           <div className="dyou-modal__error" role="alert">
-            <p>{error}</p>
+            <p>{copy.offerLoadError}</p>
             <div className="dyou-modal__actions">
-              <button type="button" className="dyou-modal__secondary" onClick={onRenew}>
+              <button type="button" className="dyou-modal__secondary" onClick={handleRenew}>
                 {copy.renewOfferLabel}
               </button>
             </div>
@@ -174,7 +209,7 @@ export function DyouIssuanceModal({
 
         {!isLoading && !error && !selectedOffer && (
           <div className="dyou-modal__actions">
-            <button type="button" className="dyou-modal__secondary" onClick={onRenew}>
+            <button type="button" className="dyou-modal__secondary" onClick={handleRenew}>
               {copy.renewOfferLabel}
             </button>
           </div>
@@ -193,7 +228,7 @@ export function DyouIssuanceModal({
                 type="button"
                 aria-pressed={selectedMode === 'reference'}
                 disabled={!offerDeeplink}
-                onClick={() => setOfferMode('reference')}
+                onClick={() => handleSelectMode('reference')}
               >
                 {copy.byReference}
               </button>
@@ -201,14 +236,19 @@ export function DyouIssuanceModal({
                 type="button"
                 aria-pressed={selectedMode === 'value'}
                 disabled={!offerDeeplinkVal}
-                onClick={() => setOfferMode('value')}
+                onClick={() => handleSelectMode('value')}
               >
                 {copy.byValue}
               </button>
             </div>
 
             <div className="dyou-modal__qr">
-              <QRCode value={selectedOffer} size={240} aria-label={copy.qrAccessibleName} />
+              <QRCode
+                value={selectedOffer}
+                size={240}
+                role="img"
+                aria-label={copy.qrAccessibleName}
+              />
             </div>
 
             <p className="dyou-modal__divider">{copy.divider}</p>
@@ -222,7 +262,7 @@ export function DyouIssuanceModal({
               <button type="button" className="dyou-modal__secondary" onClick={copyOfferLink}>
                 {copyStatus === 'copied' ? copy.copyOfferLinkCopied : copy.copyOfferLinkLabel}
               </button>
-              <button type="button" className="dyou-modal__secondary" onClick={onRenew}>
+              <button type="button" className="dyou-modal__secondary" onClick={handleRenew}>
                 {copy.renewOfferLabel}
               </button>
             </div>

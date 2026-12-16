@@ -91,6 +91,11 @@ describe('d-you issuance touchpoint (flag on)', () => {
     expect(within(dialog).getByText(/open this offer on another device/i)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'By reference' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'By value' })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('img', {
+        name: /Credential offer QR code/i,
+      })
+    ).toBeInTheDocument();
   });
 
   it('closes the modal with Escape and returns focus to the entry button', async () => {
@@ -168,10 +173,64 @@ describe('d-you issuance touchpoint (flag on)', () => {
     expect(await within(dialog).findByText(/Could not copy automatically/i)).toBeInTheDocument();
     const offerInput = within(dialog).getByLabelText('Credential offer link') as HTMLInputElement;
     expect(offerInput).toHaveValue('openid-credential-offer://offer');
+    await waitFor(() => expect(offerInput).toHaveFocus());
+    expect(offerInput.selectionStart).toBe(0);
+    expect(offerInput.selectionEnd).toBe(offerInput.value.length);
     offerInput.blur();
     fireEvent.focus(offerInput);
     expect(offerInput.selectionStart).toBe(0);
     expect(offerInput.selectionEnd).toBe(offerInput.value.length);
+  });
+
+  it('clears copy error state when the offer is renewed or format changes', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+    getCredentialOfferDeeplink
+      .mockResolvedValueOnce('openid-credential-offer://by-ref-1')
+      .mockResolvedValueOnce('openid-credential-offer://by-val-1')
+      .mockResolvedValueOnce('openid-credential-offer://by-ref-2')
+      .mockResolvedValueOnce('openid-credential-offer://by-val-2');
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add to d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Copy offer link' })).toBeEnabled()
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Copy offer link' }));
+    expect(await within(dialog).findByText(/Could not copy automatically/i)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Credential offer link')).toBeInTheDocument();
+
+    // Switching format away and back clears the previous offer's copy error and manual copy input
+    await user.click(within(dialog).getByRole('button', { name: 'By value' }));
+    expect(within(dialog).queryByText(/Could not copy automatically/i)).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Credential offer link')).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'By reference' }));
+    expect(within(dialog).queryByText(/Could not copy automatically/i)).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Credential offer link')).not.toBeInTheDocument();
+
+    // Trigger copy failure again, then renew the offer
+    await user.click(within(dialog).getByRole('button', { name: 'By value' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Copy offer link' }));
+    expect(await within(dialog).findByText(/Could not copy automatically/i)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Credential offer link')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Renew credential offer' }));
+    await waitFor(() =>
+      expect(within(dialog).getByRole('link', { name: 'Add to d-you Wallet' })).toHaveAttribute(
+        'href',
+        'openid-credential-offer://by-val-2'
+      )
+    );
+    expect(within(dialog).queryByText(/Could not copy automatically/i)).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Credential offer link')).not.toBeInTheDocument();
   });
 
   it('shows an error and renews after offer creation fails', async () => {
@@ -273,6 +332,32 @@ describe('d-you issuance touchpoint (flag on)', () => {
     expect(
       within(dialog).getByRole('link', { name: 'Was ist die d-you Wallet?' })
     ).toBeInTheDocument();
+  });
+
+  it('renders localized German error text when offer creation fails', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('de-DE');
+    getCredentialOfferDeeplink
+      .mockRejectedValueOnce(new Error('offer failed'))
+      .mockRejectedValueOnce(new Error('offer failed'));
+
+    render(
+      <AuthContext.Provider value={authContext}>
+        <Dashboard />
+      </AuthContext.Provider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Hinzufügen zu d-you Wallet' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(
+      await within(dialog).findByText(
+        'Credential Offer konnte nicht geladen werden. Bitte versuche es erneut.'
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText(/Failed to retrieve credential offer/i)
+    ).not.toBeInTheDocument();
   });
 
   it('shows an issuance limit warning on the entry screen', async () => {
