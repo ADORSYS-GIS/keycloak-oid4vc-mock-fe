@@ -90,6 +90,10 @@ export const DEFAULT_CREDENTIAL_CONFIGURATION_ID =
 export const IS_PRE_AUTHORIZED_FLOW =
   readConfig('VITE_OID4VC_PRE_AUTHORIZED').trim().toLowerCase() === 'true';
 
+/** Feature flag for the official d-you issuance button + modal. */
+export const IS_DYOU_ISSUANCE_UI =
+  readConfig('VITE_DYOU_ISSUANCE_UI').trim().toLowerCase() === 'true';
+
 const EndpointType = {
   KEYCLOAK_26_6_0: 'keycloak_26_6_0',
   PRE_KEYCLOAK_26_6_0: 'pre_keycloak_26_6_0',
