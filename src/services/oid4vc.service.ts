@@ -429,9 +429,15 @@ class Oid4vcService {
     return entries.map((entry) => this.toIssuedCredential(entry));
   }
 
-  async getIssuedCredentialLimits(): Promise<IssuedCredentialLimit[]> {
+  /**
+   * Reads the optional `limits` array from `/status-list/issued-credential-status`.
+   * Pass `targetUser` in admin mode so the quota warning matches the selected holder.
+   */
+  async getIssuedCredentialLimits(targetUser?: string): Promise<IssuedCredentialLimit[]> {
+    const queryString = this.buildQueryString({ target_user: targetUser });
+    const suffix = queryString ? `?${queryString}` : '';
     const response = await fetch(
-      `${this.getBaseUrl()}${Oid4vcService.ENDPOINTS.ISSUED_CREDENTIAL_STATUS}`,
+      `${this.getBaseUrl()}${Oid4vcService.ENDPOINTS.ISSUED_CREDENTIAL_STATUS}${suffix}`,
       { headers: await this.getAuthHeaders() }
     );
 
