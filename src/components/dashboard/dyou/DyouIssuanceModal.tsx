@@ -188,37 +188,39 @@ export function DyouIssuanceModal({
           ×
         </button>
 
-        {issuanceSucceeded ? (
-          <div className="dyou-modal__success" aria-live="polite">
-            <h2 id={titleId} className="dyou-modal__title">
-              {copy.successTitle}
-            </h2>
-            <p className="dyou-modal__text">{copy.successText}</p>
-            <div className="dyou-modal__success-icon" aria-hidden="true">
-              <svg viewBox="0 0 64 64" width="64" height="64" focusable="false">
-                <circle cx="32" cy="32" r="30" fill="#2e7d32" />
-                <path
-                  d="M18 33.5 27.5 43 46 22.5"
-                  fill="none"
-                  stroke="#fff"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          {issuanceSucceeded && (
+            <div className="dyou-modal__success">
+              <h2 id={titleId} className="dyou-modal__title">
+                {copy.successTitle}
+              </h2>
+              <p className="dyou-modal__text">{copy.successText}</p>
+              <div className="dyou-modal__success-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64" width="64" height="64" focusable="false">
+                  <circle cx="32" cy="32" r="30" fill="#2e7d32" />
+                  <path
+                    d="M18 33.5 27.5 43 46 22.5"
+                    fill="none"
+                    stroke="#fff"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
             </div>
-          </div>
-        ) : (
+          )}
+        </div>
+
+        {!issuanceSucceeded && (
           <>
             <h2 id={titleId} className="dyou-modal__title">
               {copy.title}
             </h2>
 
-            {isLoading && (
-              <div className="dyou-modal__loading" aria-live="polite">
-                {copy.preparingOfferLabel}
-              </div>
-            )}
+            <div role="status" aria-live="polite" aria-atomic="true">
+              {isLoading && <div className="dyou-modal__loading">{copy.preparingOfferLabel}</div>}
+            </div>
 
             {!isLoading && error && (
               <div className="dyou-modal__error" role="alert">

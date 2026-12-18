@@ -48,6 +48,7 @@ describe('d-you issuance touchpoint (flag on)', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -616,7 +617,5 @@ describe('d-you issuance touchpoint (flag on)', () => {
 
     await vi.advanceTimersByTimeAsync(2500);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-
-    vi.useRealTimers();
   });
 });

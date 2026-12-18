@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '../components/Dashboard';
 import { AuthContext } from '../context/AuthContext';
 import type { IssuedVerifiableCredential } from '../services/oid4vc.service';
@@ -381,6 +381,10 @@ describe('server-authoritative credential list', () => {
 });
 
 describe('default offer success state', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('shows Success when a new matching credential appears while the offer is ready', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     getIssuedCredentialStatus.mockResolvedValue([]);
@@ -404,7 +408,55 @@ describe('default offer success state', () => {
     expect(await screen.findByText('Credential added successfully!')).toBeInTheDocument();
     expect(screen.getByText(/Issuance completed for this offer session/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'By reference' })).not.toBeInTheDocument();
+  });
 
-    vi.useRealTimers();
+  it('clears Success on Renew and starts a new polling session with a fresh baseline', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    getIssuedCredentialStatus.mockResolvedValue([]);
+
+    renderDashboard(false);
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'By reference' })).toBeInTheDocument()
+    );
+    await waitFor(() => expect(getIssuedCredentialStatus).toHaveBeenCalled());
+
+    const firstCredential = {
+      credentialId: 'cred-new',
+      credentialType: 'IdentityCredential',
+      status: 'VALID',
+    };
+    getIssuedCredentialStatus.mockResolvedValue([firstCredential]);
+    await vi.advanceTimersByTimeAsync(2600);
+
+    expect(await screen.findByText('Credential added successfully!')).toBeInTheDocument();
+
+    const callsBeforeRenew = getIssuedCredentialStatus.mock.calls.length;
+    await user.click(screen.getByRole('button', { name: 'Renew credential offer' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'By reference' })).toBeInTheDocument()
+    );
+    expect(screen.queryByText('Credential added successfully!')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(getIssuedCredentialStatus.mock.calls.length).toBeGreaterThan(callsBeforeRenew)
+    );
+
+    // Existing credential from the previous session is now part of the fresh baseline.
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(screen.queryByText('Credential added successfully!')).not.toBeInTheDocument();
+
+    getIssuedCredentialStatus.mockResolvedValue([
+      firstCredential,
+      {
+        credentialId: 'cred-second',
+        credentialType: 'IdentityCredential',
+        status: 'VALID',
+      },
+    ]);
+    await vi.advanceTimersByTimeAsync(2600);
+
+    expect(await screen.findByText('Credential added successfully!')).toBeInTheDocument();
   });
 });

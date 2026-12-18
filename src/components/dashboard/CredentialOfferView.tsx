@@ -138,40 +138,50 @@ export function CredentialOfferView({
             minHeight: '420px',
           }}
         >
-          {issuanceSucceeded && (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '16px',
-                textAlign: 'center',
-                color: 'var(--color-text)',
-              }}
-              aria-live="polite"
-            >
-              <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 600 }}>
-                Credential added successfully!
-              </h2>
-              <p style={{ margin: 0, color: 'var(--color-muted)', lineHeight: 1.6 }}>
-                Issuance completed for this offer session.
-              </p>
-              <div style={{ lineHeight: 0 }} aria-hidden="true">
-                <svg viewBox="0 0 64 64" width="64" height="64" focusable="false">
-                  <circle cx="32" cy="32" r="30" fill="#2e7d32" />
-                  <path
-                    d="M18 33.5 27.5 43 46 22.5"
-                    fill="none"
-                    stroke="#fff"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+          <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            style={
+              issuanceSucceeded
+                ? { display: 'flex', alignItems: 'center', justifyContent: 'center' }
+                : undefined
+            }
+          >
+            {issuanceSucceeded && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '16px',
+                  textAlign: 'center',
+                  color: 'var(--color-text)',
+                }}
+              >
+                <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 600 }}>
+                  Credential added successfully!
+                </h2>
+                <p style={{ margin: 0, color: 'var(--color-muted)', lineHeight: 1.6 }}>
+                  Issuance completed for this offer session.
+                </p>
+                <div style={{ lineHeight: 0 }} aria-hidden="true">
+                  <svg viewBox="0 0 64 64" width="64" height="64" focusable="false">
+                    <circle cx="32" cy="32" r="30" fill="#2e7d32" />
+                    <path
+                      d="M18 33.5 27.5 43 46 22.5"
+                      fill="none"
+                      stroke="#fff"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {!issuanceSucceeded && isLoading && <LoadingState label="Renewing credential offer..." />}
 
